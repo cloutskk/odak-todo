@@ -26,6 +26,12 @@ data class TaskEntity(
     val reminderTriggerMillis: Long
         get() = dueDateTimeMillis - (reminderLeadMinutes * 60 * 1000L)
 
+    val formattedDueDate: String
+        get() {
+            val sdf = SimpleDateFormat("dd MMM yyyy, HH:mm", Locale("tr", "TR"))
+            return sdf.format(Date(dueDateTimeMillis))
+        }
+
     val relativeDueDate: String
         get() {
             val taskCal = Calendar.getInstance().apply { timeInMillis = dueDateTimeMillis }
