@@ -3,6 +3,7 @@ package com.focustodo.app.data.model
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
@@ -25,10 +26,28 @@ data class TaskEntity(
     val reminderTriggerMillis: Long
         get() = dueDateTimeMillis - (reminderLeadMinutes * 60 * 1000L)
 
-    val formattedDueDate: String
+    val relativeDueDate: String
         get() {
-            val sdf = SimpleDateFormat("dd MMM yyyy, HH:mm", Locale("tr", "TR"))
-            return sdf.format(Date(dueDateTimeMillis))
+            val taskCal = Calendar.getInstance().apply { timeInMillis = dueDateTimeMillis }
+            val nowCal = Calendar.getInstance()
+            val tomorrowCal = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, 1) }
+
+            val isToday = taskCal.get(Calendar.YEAR) == nowCal.get(Calendar.YEAR) &&
+                    taskCal.get(Calendar.DAY_OF_YEAR) == nowCal.get(Calendar.DAY_OF_YEAR)
+
+            val isTomorrow = taskCal.get(Calendar.YEAR) == tomorrowCal.get(Calendar.YEAR) &&
+                    taskCal.get(Calendar.DAY_OF_YEAR) == tomorrowCal.get(Calendar.DAY_OF_YEAR)
+
+            val timeFormat = SimpleDateFormat("HH:mm", Locale("tr", "TR")).format(Date(dueDateTimeMillis))
+
+            return when {
+                isToday -> "Bugün, $timeFormat"
+                isTomorrow -> "Yarın, $timeFormat"
+                else -> {
+                    val dateFormat = SimpleDateFormat("d MMM, HH:mm", Locale("tr", "TR"))
+                    dateFormat.format(Date(dueDateTimeMillis))
+                }
+            }
         }
 
     val formattedLeadTime: String

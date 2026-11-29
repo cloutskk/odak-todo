@@ -3,14 +3,15 @@ package com.focustodo.app.ui.components
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CalendarToday
-import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.AccessTime
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -44,8 +45,8 @@ fun AddTaskDialog(
     val context = LocalContext.current
     val calendar = remember {
         Calendar.getInstance().apply {
-            // Varsayılan olarak 2 saat sonrasına ayarla
-            add(Calendar.HOUR_OF_DAY, 2)
+            // Varsayılan olarak bugünün bir sonraki saatine ayarla
+            add(Calendar.HOUR_OF_DAY, 1)
             set(Calendar.MINUTE, 0)
             set(Calendar.SECOND, 0)
         }
@@ -56,22 +57,20 @@ fun AddTaskDialog(
     var selectedCategory by remember { mutableStateOf(TaskCategory.WORK) }
     var selectedPriority by remember { mutableStateOf(TaskPriority.HIGH) }
 
-    // Kullanıcının özellikle istediği: "standart olarak 1 saat olsun" (60 dakika)
+    // Kullanıcının belirttiği: standart 1 saat önce (60 dakika)
     var selectedLeadMinutes by remember { mutableIntStateOf(60) }
     var selectedDateTimeMillis by remember { mutableLongStateOf(calendar.timeInMillis) }
-
     var isTitleError by remember { mutableStateOf(false) }
 
     val leadOptions = listOf(
-        0 to "Tam vaktinde",
-        15 to "15 dakika önce",
-        30 to "30 dakika önce",
+        15 to "15 dk önce",
+        30 to "30 dk önce",
         60 to "1 saat önce (Standart)",
         120 to "2 saat önce",
-        1440 to "1 gün önce"
+        0 to "Tam vaktinde"
     )
 
-    fun showDatePicker() {
+    fun pickDate() {
         val currentCal = Calendar.getInstance().apply { timeInMillis = selectedDateTimeMillis }
         DatePickerDialog(
             context,
@@ -90,7 +89,7 @@ fun AddTaskDialog(
         ).show()
     }
 
-    fun showTimePicker() {
+    fun pickTime() {
         val currentCal = Calendar.getInstance().apply { timeInMillis = selectedDateTimeMillis }
         TimePickerDialog(
             context,
@@ -109,94 +108,102 @@ fun AddTaskDialog(
         ).show()
     }
 
-    val dateFormatter = remember { SimpleDateFormat("dd MMM yyyy", Locale("tr", "TR")) }
+    val dateFormatter = remember { SimpleDateFormat("dd MMMM yyyy, EEEE", Locale("tr", "TR")) }
     val timeFormatter = remember { SimpleDateFormat("HH:mm", Locale("tr", "TR")) }
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             shape = RoundedCornerShape(20.dp),
-            color = MaterialTheme.colorScheme.surface,
+            color = CardWhite,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 16.dp)
+                .padding(vertical = 12.dp),
+            shadowElevation = 8.dp
         ) {
             Column(
                 modifier = Modifier
-                    .padding(20.dp)
+                    .padding(22.dp)
                     .verticalScroll(rememberScrollState())
             ) {
+                // Başlık
                 Text(
                     text = "Yeni Görev Ekle",
-                    style = MaterialTheme.typography.titleLarge,
+                    fontSize = 19.sp,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = HeaderBlue
+                )
+                Text(
+                    text = "Görevin türünü, saatini ve bildirim süresini belirleyin",
+                    fontSize = 12.sp,
+                    color = TextMuted
                 )
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(18.dp))
 
-                // Başlık
+                // Görev Adı Girişi
                 OutlinedTextField(
                     value = title,
                     onValueChange = {
                         title = it
                         if (it.isNotBlank()) isTitleError = false
                     },
-                    label = { Text("Görev Başlığı (Örn: Proje Toplantısı)") },
+                    placeholder = { Text("Ne yapacaksınız? (Örn: Çamaşır makinesi)") },
                     isError = isTitleError,
                     supportingText = {
-                        if (isTitleError) Text("Görev başlığı boş bırakılamaz")
+                        if (isTitleError) Text("Görev adı boş bırakılamaz", color = HighPriorityRed)
                     },
                     singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = HeaderBlue,
+                        unfocusedBorderColor = Color(0xFFCFD8DC)
+                    ),
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(14.dp))
 
-                // Açıklama
-                OutlinedTextField(
-                    value = description,
-                    onValueChange = { description = it },
-                    label = { Text("Açıklama / Notlar (İsteğe bağlı)") },
-                    maxLines = 3,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // Kategori Seçimi (İş vs Eğlence)
+                // 1. Görevin Türü (Kategori)
                 Text(
-                    text = "Kategori",
+                    text = "Görevin Türü",
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
-                    fontSize = 14.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = TextDark
                 )
                 Spacer(modifier = Modifier.height(6.dp))
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     FilterChip(
                         selected = selectedCategory == TaskCategory.WORK,
                         onClick = { selectedCategory = TaskCategory.WORK },
                         label = { Text("💼 İş") },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f),
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = HeaderBlue.copy(alpha = 0.15f),
+                            selectedLabelColor = HeaderBlue
+                        )
                     )
                     FilterChip(
                         selected = selectedCategory == TaskCategory.FUN,
                         onClick = { selectedCategory = TaskCategory.FUN },
                         label = { Text("🎉 Eğlence") },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f),
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = FunCategoryPurpleBg,
+                            selectedLabelColor = FunCategoryPurple
+                        )
                     )
                 }
 
-                // Eğer İş kategorisi seçiliyse: Öncelik Derecesi
+                // İş seçiliyse Öncelik Seviyesi
                 if (selectedCategory == TaskCategory.WORK) {
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Text(
-                        text = "İş Öncelik Derecesi",
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 14.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         FilterChip(
                             selected = selectedPriority == TaskPriority.HIGH,
                             onClick = { selectedPriority = TaskPriority.HIGH },
@@ -222,87 +229,141 @@ fun AddTaskDialog(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // Görev Zamanı (Tarih ve Saat)
+                // 2. Görevin Tarihi ve Saati
                 Text(
-                    text = "Görev Başlama Zamanı",
+                    text = "Görev Tarihi ve Saati",
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
-                    fontSize = 14.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = TextDark
                 )
                 Spacer(modifier = Modifier.height(6.dp))
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedCard(
-                        modifier = Modifier
-                            .weight(1.2f)
-                            .clickable { showDatePicker() }
+
+                // Hızlı Gün Seçimi (Bugün, Yarın, Özel)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    // Bugün butonu
+                    OutlinedButton(
+                        onClick = {
+                            val cal = Calendar.getInstance().apply {
+                                val currentHours = Calendar.getInstance().apply { timeInMillis = selectedDateTimeMillis }
+                                set(Calendar.HOUR_OF_DAY, currentHours.get(Calendar.HOUR_OF_DAY))
+                                set(Calendar.MINUTE, currentHours.get(Calendar.MINUTE))
+                            }
+                            selectedDateTimeMillis = cal.timeInMillis
+                        },
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(Icons.Default.CalendarToday, contentDescription = null, tint = PrimaryBlue, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = dateFormatter.format(Date(selectedDateTimeMillis)),
-                                fontSize = 14.sp
-                            )
-                        }
+                        Text("Bugün", fontSize = 12.sp)
                     }
-                    OutlinedCard(
-                        modifier = Modifier
-                            .weight(0.8f)
-                            .clickable { showTimePicker() }
+
+                    // Yarın butonu
+                    OutlinedButton(
+                        onClick = {
+                            val cal = Calendar.getInstance().apply {
+                                add(Calendar.DAY_OF_YEAR, 1)
+                                val currentHours = Calendar.getInstance().apply { timeInMillis = selectedDateTimeMillis }
+                                set(Calendar.HOUR_OF_DAY, currentHours.get(Calendar.HOUR_OF_DAY))
+                                set(Calendar.MINUTE, currentHours.get(Calendar.MINUTE))
+                            }
+                            selectedDateTimeMillis = cal.timeInMillis
+                        },
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(Icons.Default.Schedule, contentDescription = null, tint = PrimaryBlue, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = timeFormatter.format(Date(selectedDateTimeMillis)),
-                                fontSize = 14.sp
-                            )
-                        }
+                        Text("Yarın", fontSize = 12.sp)
+                    }
+
+                    // Tarih Seç Butonu
+                    OutlinedButton(
+                        onClick = { pickDate() },
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier.weight(1.3f),
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp)
+                    ) {
+                        Icon(Icons.Default.CalendarMonth, contentDescription = null, modifier = Modifier.size(14.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Tarih Seç", fontSize = 12.sp)
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                // Seçilen Tarih & Saat Kartı
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(BackgroundLightBlue)
+                        .clickable { pickTime() }
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.AccessTime,
+                        contentDescription = null,
+                        tint = HeaderBlue,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = dateFormatter.format(Date(selectedDateTimeMillis)),
+                            fontSize = 12.sp,
+                            color = TextDark
+                        )
+                        Text(
+                            text = "Saat: ${timeFormatter.format(Date(selectedDateTimeMillis))} (Değiştirmek için dokunun)",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = HeaderBlue
+                        )
                     }
                 }
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // Önceden Uyarı / Hatırlatıcı Seçimi (Standart 1 saat önce)
+                // 3. Önceden Uyarı / Bildirim Zamanı
                 Text(
                     text = "Kalıcı Bildirim Ne Zaman Gelsin?",
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
-                    fontSize = 14.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = TextDark
                 )
                 Text(
-                    text = "Görev vaktinden önce ekrana düşer ve kaydırılarak silinemez.",
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                    text = "Görev saatinden önce ekrana düşer ve kaydırılarak silinemez.",
+                    fontSize = 11.sp,
+                    color = TextMuted
                 )
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(6.dp))
 
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     leadOptions.forEach { (minutes, label) ->
+                        val isSelected = selectedLeadMinutes == minutes
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(8.dp))
                                 .clickable { selectedLeadMinutes = minutes }
-                                .padding(vertical = 4.dp, horizontal = 4.dp),
+                                .background(if (isSelected) HeaderBlue.copy(alpha = 0.08f) else Color.Transparent)
+                                .padding(vertical = 4.dp, horizontal = 6.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             RadioButton(
-                                selected = (selectedLeadMinutes == minutes),
-                                onClick = { selectedLeadMinutes = minutes }
+                                selected = isSelected,
+                                onClick = { selectedLeadMinutes = minutes },
+                                colors = RadioButtonDefaults.colors(selectedColor = HeaderBlue)
                             )
-                            Spacer(modifier = Modifier.width(8.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = label,
-                                fontSize = 14.sp,
-                                fontWeight = if (selectedLeadMinutes == minutes) FontWeight.Bold else FontWeight.Normal,
-                                color = if (selectedLeadMinutes == minutes) PrimaryBlue else MaterialTheme.colorScheme.onSurface
+                                fontSize = 13.sp,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                color = if (isSelected) HeaderBlue else TextDark
                             )
                         }
                     }
@@ -316,7 +377,7 @@ fun AddTaskDialog(
                     horizontalArrangement = Arrangement.End
                 ) {
                     TextButton(onClick = onDismiss) {
-                        Text("İptal")
+                        Text("İptal", color = TextMuted)
                     }
                     Spacer(modifier = Modifier.width(8.dp))
                     Button(
@@ -334,9 +395,11 @@ fun AddTaskDialog(
                                 )
                                 onDismiss()
                             }
-                        }
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = HeaderBlue),
+                        shape = RoundedCornerShape(10.dp)
                     ) {
-                        Text("Görevi Kaydet")
+                        Text("Görevi Kaydet", fontWeight = FontWeight.Bold)
                     }
                 }
             }

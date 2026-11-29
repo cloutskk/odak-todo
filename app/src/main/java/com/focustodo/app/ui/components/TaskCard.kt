@@ -1,13 +1,14 @@
 package com.focustodo.app.ui.components
 
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Alarm
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DeleteOutline
-import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -32,198 +33,121 @@ fun TaskCard(
 ) {
     val isCompleted = task.isCompleted
 
-    Card(
+    Surface(
         modifier = modifier
             .fillMaxWidth()
-            .padding(vertical = 6.dp),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = if (isCompleted) {
-                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-            } else {
-                MaterialTheme.colorScheme.surface
-            }
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = if (isCompleted) 0.dp else 2.dp)
+            .padding(vertical = 4.dp),
+        shape = RoundedCornerShape(12.dp),
+        color = CardWhite,
+        shadowElevation = 1.dp
     ) {
-        Column(
+        Row(
             modifier = Modifier
-                .padding(16.dp)
                 .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                // Tamamlama Kutucuğu
-                Checkbox(
-                    checked = isCompleted,
-                    onCheckedChange = { onToggleComplete() },
-                    colors = CheckboxDefaults.colors(
-                        checkedColor = CompletedGreen,
-                        uncheckedColor = MaterialTheme.colorScheme.onSurfaceVariant
+            // Görseldeki gibi sade kare onay kutusu (Square Checkbox)
+            Box(
+                modifier = Modifier
+                    .size(22.dp)
+                    .clip(RoundedCornerShape(4.dp))
+                    .border(
+                        BorderStroke(
+                            1.8.dp,
+                            if (isCompleted) CompletedGreen else Color(0xFF546E7A)
+                        ),
+                        RoundedCornerShape(4.dp)
                     )
+                    .background(if (isCompleted) CompletedGreen else Color.Transparent)
+                    .clickable { onToggleComplete() },
+                contentAlignment = Alignment.Center
+            ) {
+                if (isCompleted) {
+                    Icon(
+                        imageVector = Icons.Default.Check,
+                        contentDescription = "Tamamlandı",
+                        tint = Color.White,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.width(14.dp))
+
+            // Görev Bilgileri (Başlık, Tarih, Rozetler)
+            Column(
+                modifier = Modifier.weight(1f)
+            ) {
+                Text(
+                    text = task.title,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = if (isCompleted) TextMuted else TextDark,
+                    textDecoration = if (isCompleted) TextDecoration.LineThrough else TextDecoration.None
                 )
 
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.height(3.dp))
 
-                // Başlık & Açıklama
-                Column(modifier = Modifier.weight(1f)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    // Tarih ve Saat (Görseldeki "Yarın, 10:00" stili)
                     Text(
-                        text = task.title,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        textDecoration = if (isCompleted) TextDecoration.LineThrough else TextDecoration.None,
-                        color = if (isCompleted) {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        } else {
-                            MaterialTheme.colorScheme.onSurface
-                        }
+                        text = task.relativeDueDate,
+                        fontSize = 13.sp,
+                        color = if (isCompleted) TextMuted else DateBlue,
+                        fontWeight = FontWeight.Normal
                     )
 
-                    if (task.description.isNotBlank()) {
-                        Spacer(modifier = Modifier.height(2.dp))
+                    // Kategori rozeti (Kompakt ve zarif)
+                    val (badgeText, badgeColor, badgeBg) = when (task.category) {
+                        TaskCategory.WORK -> {
+                            when (task.priority) {
+                                TaskPriority.HIGH -> Triple("İş - Yüksek", HighPriorityRed, HighPriorityRedBg)
+                                TaskPriority.MEDIUM -> Triple("İş - Orta", MediumPriorityAmber, MediumPriorityAmberBg)
+                                TaskPriority.NORMAL -> Triple("İş", HeaderBlue, HeaderBlue.copy(alpha = 0.12f))
+                            }
+                        }
+                        TaskCategory.FUN -> Triple("Eğlence", FunCategoryPurple, FunCategoryPurpleBg)
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(badgeBg)
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                    ) {
                         Text(
-                            text = task.description,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 2
+                            text = badgeText,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = badgeColor
                         )
                     }
-                }
 
-                // Silme Butonu
-                IconButton(onClick = onDelete) {
-                    Icon(
-                        imageVector = Icons.Default.DeleteOutline,
-                        contentDescription = "Görevi Sil",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                    // Önceden bildirim bilgisi (1 saat önce)
+                    Text(
+                        text = "• ${task.formattedLeadTime} uyarır",
+                        fontSize = 11.sp,
+                        color = TextMuted
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
-
-            // Rozetler ve Zaman Bilgisi Satırı
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            // Silme ikonu
+            IconButton(
+                onClick = onDelete,
+                modifier = Modifier.size(28.dp)
             ) {
-                // Kategori ve Öncelik Rozeti
-                when (task.category) {
-                    TaskCategory.WORK -> {
-                        when (task.priority) {
-                            TaskPriority.HIGH -> {
-                                PriorityBadge(
-                                    label = "İş - Yüksek",
-                                    badgeColor = HighPriorityRed,
-                                    bgColor = HighPriorityRedBg
-                                )
-                            }
-                            TaskPriority.MEDIUM -> {
-                                PriorityBadge(
-                                    label = "İş - Orta",
-                                    badgeColor = MediumPriorityAmber,
-                                    bgColor = MediumPriorityAmberBg
-                                )
-                            }
-                            TaskPriority.NORMAL -> {
-                                PriorityBadge(
-                                    label = "İş",
-                                    badgeColor = PrimaryBlue,
-                                    bgColor = PrimaryBlue.copy(alpha = 0.15f)
-                                )
-                            }
-                        }
-                    }
-                    TaskCategory.FUN -> {
-                        PriorityBadge(
-                            label = "Eğlence",
-                            badgeColor = FunCategoryPurple,
-                            bgColor = FunCategoryPurpleBg
-                        )
-                    }
-                }
-
-                // Önceden Uyarı Bilgisi (Örn: 1 saat önce uyarır)
-                Row(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Alarm,
-                        contentDescription = null,
-                        modifier = Modifier.size(13.dp),
-                        tint = PrimaryBlue
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = task.formattedLeadTime,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-
-                // Kaydırılamayan Bildirim İşareti
-                Row(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
-                        .padding(horizontal = 6.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Lock,
-                        contentDescription = null,
-                        modifier = Modifier.size(11.dp),
-                        tint = MediumPriorityAmber
-                    )
-                    Spacer(modifier = Modifier.width(3.dp))
-                    Text(
-                        text = "Kalıcı",
-                        fontSize = 10.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-
-                Spacer(modifier = Modifier.weight(1f))
-
-                // Görev Saati
-                Text(
-                    text = task.formattedDueDate,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                Icon(
+                    imageVector = Icons.Default.DeleteOutline,
+                    contentDescription = "Sil",
+                    tint = TextMuted.copy(alpha = 0.7f),
+                    modifier = Modifier.size(18.dp)
                 )
             }
         }
-    }
-}
-
-@Composable
-fun PriorityBadge(
-    label: String,
-    badgeColor: Color,
-    bgColor: Color
-) {
-    Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
-            .background(bgColor)
-            .padding(horizontal = 8.dp, vertical = 4.dp)
-    ) {
-        Text(
-            text = label,
-            color = badgeColor,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold
-        )
     }
 }
