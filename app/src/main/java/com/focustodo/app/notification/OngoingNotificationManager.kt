@@ -6,7 +6,6 @@ import android.content.Intent
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.focustodo.app.MainActivity
-import com.focustodo.app.R
 import com.focustodo.app.data.model.TaskCategory
 import com.focustodo.app.data.model.TaskEntity
 import com.focustodo.app.data.model.TaskPriority
