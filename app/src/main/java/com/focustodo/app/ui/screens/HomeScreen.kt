@@ -14,13 +14,12 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.focustodo.app.data.model.TaskEntity
 import com.focustodo.app.ui.components.AddTaskDialog
+import com.focustodo.app.ui.components.RoutineCard
 import com.focustodo.app.ui.components.TaskCard
 import com.focustodo.app.ui.theme.*
 import com.focustodo.app.viewmodel.TaskViewModel
@@ -33,9 +32,18 @@ fun HomeScreen(
     modifier: Modifier = Modifier
 ) {
     val tasks by viewModel.filteredTasks.collectAsState()
+    val routines by viewModel.routines.collectAsState()
     var showAddDialog by remember { mutableStateOf(false) }
 
-    // Görevleri günlere göre gruplama (Bugün, Yarın, Gelecek / Diğer)
+    val todayCalendar = remember { Calendar.getInstance() }
+    val todayDayOfWeek = todayCalendar.get(Calendar.DAY_OF_WEEK)
+
+    val tomorrowCalendar = remember {
+        Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, 1) }
+    }
+    val tomorrowDayOfWeek = tomorrowCalendar.get(Calendar.DAY_OF_WEEK)
+
+    // Görevleri günlere göre filtreleme
     val todayTasks = remember(tasks) {
         tasks.filter { !it.isCompleted && isToday(it.dueDateTimeMillis) }
     }
@@ -49,14 +57,21 @@ fun HomeScreen(
         tasks.filter { it.isCompleted }
     }
 
+    // Bugün ve Yarın gerçekleşecek rutinler
+    val todayRoutines = remember(routines) {
+        routines.filter { it.occursOn(todayDayOfWeek) }
+    }
+    val tomorrowRoutines = remember(routines) {
+        routines.filter { it.occursOn(tomorrowDayOfWeek) }
+    }
+
     Scaffold(
         topBar = {
-            // Görseldeki gibi koyu mavi, menülü ve aramalı üst çubuk
             TopAppBar(
                 title = {
                     Column {
                         Text(
-                            text = "Görevler",
+                            text = "Görevler & Rutinler",
                             fontWeight = FontWeight.Bold,
                             fontSize = 19.sp,
                             color = Color.White
@@ -92,7 +107,7 @@ fun HomeScreen(
             )
         },
         floatingActionButton = {
-            // Görseldeki gibi sağ altta yuvarlatılmış kare (Squircle) tek ekleme butonu
+            // Tek ekleme butonu (Görev veya Rutin ekleme)
             FloatingActionButton(
                 onClick = { showAddDialog = true },
                 containerColor = HeaderBlue,
@@ -105,7 +120,7 @@ fun HomeScreen(
             ) {
                 Icon(
                     imageVector = Icons.Default.Add,
-                    contentDescription = "Görev Ekle",
+                    contentDescription = "Ekle",
                     modifier = Modifier.size(32.dp)
                 )
             }
@@ -123,17 +138,24 @@ fun HomeScreen(
                     .padding(horizontal = 16.dp),
                 contentPadding = PaddingValues(top = 14.dp, bottom = 90.dp)
             ) {
-                // 1. BÖLÜM: BUGÜN
+                // 1. BÖLÜM: BUGÜN (Görevler + Bugünün Rutinleri)
                 item {
                     SectionHeader(title = "Bugün")
                 }
-                if (todayTasks.isEmpty()) {
+                if (todayTasks.isEmpty() && todayRoutines.isEmpty()) {
                     item {
-                        // Görseldeki "Yapacak bir şey yok" kartı
                         EmptySectionCard(message = "Yapacak bir şey yok")
                     }
                 } else {
-                    items(todayTasks, key = { it.id }) { task ->
+                    // Bugünün Rutinleri
+                    items(todayRoutines, key = { "routine_today_${it.id}" }) { routine ->
+                        RoutineCard(
+                            routine = routine,
+                            onDelete = { viewModel.deleteRoutine(routine) }
+                        )
+                    }
+                    // Bugünün Görevleri
+                    items(todayTasks, key = { "task_${it.id}" }) { task ->
                         TaskCard(
                             task = task,
                             onToggleComplete = { viewModel.toggleTaskComplete(task) },
@@ -142,13 +164,19 @@ fun HomeScreen(
                     }
                 }
 
-                // 2. BÖLÜM: YARIN
-                if (tomorrowTasks.isNotEmpty()) {
+                // 2. BÖLÜM: YARIN (Görevler + Yarının Rutinleri)
+                if (tomorrowTasks.isNotEmpty() || tomorrowRoutines.isNotEmpty()) {
                     item {
                         Spacer(modifier = Modifier.height(14.dp))
                         SectionHeader(title = "Yarın")
                     }
-                    items(tomorrowTasks, key = { it.id }) { task ->
+                    items(tomorrowRoutines, key = { "routine_tomorrow_${it.id}" }) { routine ->
+                        RoutineCard(
+                            routine = routine,
+                            onDelete = { viewModel.deleteRoutine(routine) }
+                        )
+                    }
+                    items(tomorrowTasks, key = { "task_${it.id}" }) { task ->
                         TaskCard(
                             task = task,
                             onToggleComplete = { viewModel.toggleTaskComplete(task) },
@@ -157,13 +185,13 @@ fun HomeScreen(
                     }
                 }
 
-                // 3. BÖLÜM: DİĞER / GELECEK
+                // 3. BÖLÜM: DİĞER / GELECEK GÖREVLER
                 if (otherTasks.isNotEmpty()) {
                     item {
                         Spacer(modifier = Modifier.height(14.dp))
                         SectionHeader(title = "Diğer Tarihler")
                     }
-                    items(otherTasks, key = { it.id }) { task ->
+                    items(otherTasks, key = { "task_${it.id}" }) { task ->
                         TaskCard(
                             task = task,
                             onToggleComplete = { viewModel.toggleTaskComplete(task) },
@@ -172,13 +200,27 @@ fun HomeScreen(
                     }
                 }
 
-                // 4. BÖLÜM: TAMAMLANANLAR
+                // 4. BÖLÜM: HAFTALIK SABİT RUTİNLER LİSTESİ (Tabloda Gör)
+                if (routines.isNotEmpty()) {
+                    item {
+                        Spacer(modifier = Modifier.height(20.dp))
+                        SectionHeader(title = "Haftalık Sabit Rutinler (${routines.size})")
+                    }
+                    items(routines, key = { "all_routine_${it.id}" }) { routine ->
+                        RoutineCard(
+                            routine = routine,
+                            onDelete = { viewModel.deleteRoutine(routine) }
+                        )
+                    }
+                }
+
+                // 5. BÖLÜM: TAMAMLANANLAR
                 if (completedTasks.isNotEmpty()) {
                     item {
                         Spacer(modifier = Modifier.height(20.dp))
                         SectionHeader(title = "Tamamlananlar (${completedTasks.size})")
                     }
-                    items(completedTasks, key = { it.id }) { task ->
+                    items(completedTasks, key = { "completed_${it.id}" }) { task ->
                         TaskCard(
                             task = task,
                             onToggleComplete = { viewModel.toggleTaskComplete(task) },
@@ -190,12 +232,18 @@ fun HomeScreen(
         }
     }
 
-    // Tekli Ekleme Sekmesi (Diyalog)
+    // Tekli Ekleme Sekmesi (Görev veya Rutin Ekleme + Çakışma Kontrolü)
     if (showAddDialog) {
         AddTaskDialog(
             onDismiss = { showAddDialog = false },
-            onSave = { title, description, category, priority, dueDateTime, leadMinutes ->
+            onCheckOverlap = { dueMillis ->
+                viewModel.checkOverlap(dueMillis)
+            },
+            onSaveTask = { title, description, category, priority, dueDateTime, leadMinutes ->
                 viewModel.addTask(title, description, category, priority, dueDateTime, leadMinutes)
+            },
+            onSaveRoutine = { title, description, category, days, startH, startM, duration ->
+                viewModel.addRoutine(title, description, category, days, startH, startM, duration)
             }
         )
     }
